@@ -183,10 +183,6 @@ timing:
   study_word_duration_s: 1.25
   study_isi_s: 0.35
   recognition_response_window_s: 2.0
-  recognition_feedback_duration_s: 0.35
-  block_summary_hold_s: 0.5
-  post_list_gap_s: 0.5
-  summary_hold_s: 0.5
 
 stimuli:
   instruction_text:
@@ -321,13 +317,10 @@ stimuli:
     text: |-
       {list_label}
 
-      Studied-item old rate: {studied_old_rate}
-      Critical-lure old rate: {lure_old_rate}
-      Foil old rate: {foil_old_rate}
-      Mean confidence: {mean_confidence}
+      List complete.
       Timeouts: {total_timeouts}
 
-      Press Space to continue.
+      Press Space to leave this list.
     color: black
     height: 26
     wrapWidth: 960
@@ -341,9 +334,8 @@ stimuli:
       Overall studied-item old rate: {studied_old_rate}
       Overall critical-lure old rate: {lure_old_rate}
       Overall foil old rate: {foil_old_rate}
-      Mean confidence: {mean_confidence}
+      Mean rating (1 to 4): {mean_confidence}
       Total timeouts: {total_timeouts}
-      Total time: {total_elapsed_min}
 
       Press Space to exit.
     color: black

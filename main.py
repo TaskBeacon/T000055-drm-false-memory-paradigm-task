@@ -22,7 +22,7 @@ from psyflow import (
 )
 
 from src.run_trial import run_trial
-from src.utils import DEFAULT_CONTINUE_KEY, format_pct, format_value, summarize_all
+from src.utils import build_drm_block_plan, DEFAULT_CONTINUE_KEY, format_pct, format_value, summarize_all
 
 MODES = ("human", "qa", "sim")
 DEFAULT_CONFIG_BY_MODE = {
@@ -108,6 +108,7 @@ def run(options: TaskRunOptions):
         if options.mode in ("qa", "sim") and output_dir is not None:
             settings.save_path = str(output_dir)
         settings.add_subinfo(subject_data)
+        settings.run_mode = options.mode
 
         if options.mode == "qa" and output_dir is not None:
             output_dir.mkdir(parents=True, exist_ok=True)
@@ -131,6 +132,7 @@ def run(options: TaskRunOptions):
         task_start_time = core.getAbsTime()
 
         trigger_runtime.send(settings.triggers.get("exp_onset"))
+        trigger_runtime.send(settings.triggers.get("study_instructions_onset"))
         _show_text_screen(
             stim_bank,
             win,
@@ -151,6 +153,8 @@ def run(options: TaskRunOptions):
 
         for block_i, condition_label in enumerate(conditions):
             block_seed = int(block_seed_source[block_i]) if block_i < len(block_seed_source) else int(getattr(settings, "overall_seed", 55055)) + block_i * 1009
+            plan = build_drm_block_plan(settings=settings, condition=condition_label, block_idx=block_i,
+                                        trial_index=0, overall_seed=settings.overall_seed)
             block = (
                 BlockUnit(
                     block_id=f"block_{block_i}",
@@ -170,6 +174,7 @@ def run(options: TaskRunOptions):
                 .run_trial(
                     partial(
                         run_trial,
+                        plan=plan,
                         stim_bank=stim_bank,
                         trigger_runtime=trigger_runtime,
                         block_id=f"block_{block_i}",

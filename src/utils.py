@@ -139,7 +139,7 @@ def build_drm_block_plan(
 ) -> dict[str, Any]:
     parsed = parse_condition(condition)
     condition_id = parsed["condition_id"]
-    list_label = parsed["list_label"]
+    list_label = f"List {block_idx + 1}"
 
     bank = _require_theme_bank(settings, condition_id)
     study_word_count = _coerce_int(
@@ -173,11 +173,20 @@ def build_drm_block_plan(
     if max(recognition_positions, default=0) > len(study_words):
         raise ValueError("recognition_positions exceeds the available study words.")
 
-    rng = random.Random(stable_seed(overall_seed, block_idx, trial_index, condition_id, "recognition"))
+    rng = random.Random(settings.block_seed[block_idx])
     foil_pool = [str(word).strip() for word in list(_get_setting(settings, "foil_pool", default=[]) or []) if str(word).strip()]
     if len(foil_pool) < foil_count:
         raise ValueError("foil_pool does not contain enough foils for the requested foil_count.")
-    foil_words = rng.sample(foil_pool, foil_count)
+    if len(set(recognition_positions)) != len(recognition_positions) or min(recognition_positions) < 1:
+        raise ValueError("Recognition positions must be distinct and one-based.")
+    if len(set(foil_pool)) != len(foil_pool) or set(foil_pool).intersection(study_words + [bank["critical_lure"]]):
+        raise ValueError("Foils must be unique and absent from the study list and lure.")
+    if bank["critical_lure"] in study_words or len(set(study_words)) != len(study_words):
+        raise ValueError("Study words must be distinct and must not contain the lure.")
+    random.Random(overall_seed).shuffle(foil_pool)
+    foil_words = foil_pool[block_idx * foil_count:(block_idx + 1) * foil_count]
+    if len(foil_words) != foil_count:
+        raise ValueError("Not enough distinct foils for the session.")
 
     studied_words = [study_words[pos - 1] for pos in recognition_positions]
     recognition_items: list[dict[str, Any]] = []
@@ -195,8 +204,8 @@ def build_drm_block_plan(
         {
             "item_type": "critical_lure",
             "word": bank["critical_lure"],
-            "correct_old": True,
-            "correct_keys": ["3", "4"],
+            "correct_old": False,
+            "correct_keys": ["1", "2"],
             "source_position": None,
         }
     )
@@ -245,7 +254,7 @@ def _mean_numeric(records: Iterable[dict[str, Any]], key: str) -> float | None:
 
 
 def _mean_bool(records: Iterable[dict[str, Any]], key: str) -> float | None:
-    values = [1.0 if bool(rec.get(key, False)) else 0.0 for rec in records]
+    values = [1.0 if bool(rec.get(key, False)) else 0.0 for rec in records if rec.get(key) is not None and not rec.get("timed_out")]
     if not values:
         return None
     return fmean(values)

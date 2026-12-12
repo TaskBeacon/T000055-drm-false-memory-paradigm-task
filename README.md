@@ -88,3 +88,10 @@ Study word `1.25 s`, study ISI `0.35 s`, and recognition response window `2.0 s`
 Participants study several short semantic word lists that are designed to elicit false recognition of a nonpresented critical lure. After each list, they complete an immediate recognition test using a 4-point confidence scale. The task measures the tendency to endorse studied items, to falsely recognize the lure, and to make false-alarm judgments to unrelated foils.
 
 The implementation is designed for reproducibility and auditability. List order, foil sampling, and recognition order are deterministic from the task seed, and all participant-facing wording remains config-driven so the task can be reviewed or localized without changing runtime code.
+
+
+### 2026-12-12 recognition audit
+
+Numbered list labels hide critical lures. No item-level feedback or accuracy breakdown is shown before the end. A lure is objectively new. Endorsing it as old (3 or 4) is a false alarm. Timeouts have no rating, old/new judgment or correctness and are excluded from rates. mean_confidence retains its historical name for the mean raw rating, not certainty strength. Each row covers a list, with recognition_0 through recognition_9 fields for decisions. Use these item fields for analysis. Top-level responded means at least one valid rating.
+
+The 24 foils are shuffled once using 55055 and allocated in disjoint sets of four. Each block seed shuffles the five studied probes, one lure and four foils. Schedules differ from legacy data. Short QA and simulation profiles use two lists, 120 ms words, 50 ms gaps and a 500 ms rating window.

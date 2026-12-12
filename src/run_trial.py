@@ -11,7 +11,6 @@ from src.utils import (
     DEFAULT_RECOGNITION_RESPONSE_WINDOW_S,
     DEFAULT_STUDY_ISI_S,
     DEFAULT_STUDY_WORD_DURATION_S,
-    build_drm_block_plan,
     format_ms,
     format_pct,
     format_value,
@@ -53,6 +52,7 @@ def run_trial(
     condition,
     stim_bank,
     trigger_runtime,
+    plan,
     block_id=None,
     block_idx=None,
 ):
@@ -62,14 +62,6 @@ def run_trial(
     block_id_val = str(block_id) if block_id is not None else "block_0"
     block_idx_val = int(block_idx) if block_idx is not None else 0
     overall_seed = int(getattr(settings, "overall_seed", 55055))
-
-    plan = build_drm_block_plan(
-        settings=settings,
-        condition=condition,
-        block_idx=block_idx_val,
-        trial_index=0,
-        overall_seed=overall_seed,
-    )
 
     continue_key = str(getattr(settings, "continue_key", DEFAULT_CONTINUE_KEY)).strip().lower() or DEFAULT_CONTINUE_KEY
     recognition_keys = [str(key).strip().lower() for key in list(getattr(settings, "recognition_keys", ["1", "2", "3", "4"]))]
@@ -89,14 +81,13 @@ def run_trial(
         getattr(settings, "recognition_response_window_s", DEFAULT_RECOGNITION_RESPONSE_WINDOW_S),
         DEFAULT_RECOGNITION_RESPONSE_WINDOW_S,
     )
-    recognition_feedback_duration_s = _coerce_float(
-        getattr(settings, "recognition_feedback_duration_s", 0.35),
-        0.35,
-    )
-
     trial_start_time = core.getAbsTime()
     trial_data: dict[str, Any] = {
         "trial_id": trial_id,
+        "subject_id": settings.subject_id,
+        "run_mode": settings.run_mode,
+        "overall_seed": overall_seed,
+        "block_seed": settings.block_seed[block_idx_val],
         "trial_index_in_block": 0,
         "block_id": block_id_val,
         "block_idx": block_idx_val,
@@ -235,6 +226,7 @@ def run_trial(
         stim_id="recognition_intro_text",
     )
     recognition_intro_record: dict[str, Any] = {}
+    trigger_runtime.send(settings.triggers.get("recognition_instructions_onset"))
     recognition_intro_unit.wait_and_continue(keys=[continue_key]).to_dict(recognition_intro_record)
     trial_data["recognition_intro_record"] = recognition_intro_record
 
@@ -242,7 +234,7 @@ def run_trial(
     for item in list(plan["recognition_items"]):
         item_word = str(item["word"])
         item_type = str(item["item_type"])
-        correct_keys = list(item.get("correct_keys") or (["3", "4"] if item_type != "foil" else ["1", "2"]))
+        correct_keys = list(item.get("correct_keys") or (["3", "4"] if item_type == "studied" else ["1", "2"]))
 
         recognition_unit = make_unit(unit_label=f"recognition_item_{item['item_index']}")
         recognition_unit.add_stim(stim_bank.get_and_format("recognition_word_text", word=item_word))
@@ -295,8 +287,8 @@ def run_trial(
         recognition_prefix = f"recognition_item_{item['item_index']}"
         response_key = _parse_response_key(_record_value(recognition_record, recognition_prefix, "response", None))
         response_rating = int(response_key) if response_key in recognition_keys else None
-        response_old = bool(response_rating is not None and response_rating >= 3)
-        response_correct = bool(_record_value(recognition_record, recognition_prefix, "hit", False))
+        response_old = response_rating >= 3 if response_rating is not None else None
+        response_correct = response_key in correct_keys if response_rating is not None else None
         recognition_record.update(
             {
                 "response_key": response_key,
@@ -307,6 +299,13 @@ def run_trial(
                 "timed_out": bool(_record_value(recognition_record, recognition_prefix, "response", None) in (None, "")),
             }
         )
+        if response_rating is None:
+            recognition_record["response_rt"] = None
+        trial_data.update({k: v for k, v in recognition_record.items() if k.startswith(recognition_prefix + "_")})
+        for name, field in {"word":"word", "type":"item_type", "response":"response_key",
+                            "rating":"response_rating", "old":"response_old", "correct":"response_correct",
+                            "rt":"response_rt", "timeout":"timed_out"}.items():
+            trial_data[f"recognition_{item['item_index']}_{name}"] = recognition_record[field]
         recognition_records.append(recognition_record)
 
     summary = summarize_recognition(recognition_records)
@@ -349,19 +348,10 @@ def run_trial(
         stim_id="block_summary_text",
     )
     summary_record: dict[str, Any] = {}
+    trigger_runtime.send(settings.triggers.get("block_summary_onset"))
     summary_unit.wait_and_continue(keys=[continue_key]).to_dict(summary_record)
     trial_data["summary_record"] = summary_record
 
-    trial_data.update(
-        {
-            "responded": bool(_parse_response_key(_record_value(trial_data["summary_record"], "block_summary", "response", None))),
-            "response_key": _parse_response_key(_record_value(trial_data["summary_record"], "block_summary", "response", None)),
-            "response_rt": _record_value(trial_data["summary_record"], "block_summary", "rt", None),
-            "response_rating": None,
-            "response_old": None,
-            "response_correct": bool(_record_value(trial_data["summary_record"], "block_summary", "hit", False)),
-            "timed_out": bool(_record_value(trial_data["summary_record"], "block_summary", "response", None) in (None, "")),
-        }
-    )
-
+    trial_data["responded"] = summary["total_timeouts"] < len(recognition_records)
+    trial_data["timed_out"] = not trial_data["responded"]
     return trial_data

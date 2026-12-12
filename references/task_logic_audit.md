@@ -238,3 +238,10 @@ List any inferred decisions not directly specified by references:
 
 - Participant-facing labels/instructions/options should be config-defined whenever possible.
 - `src/run_trial.py` should not hardcode participant-facing text that would require code edits for localization.
+
+
+### 2026-12-12 recognition audit
+
+Numbered list labels hide critical lures. No item-level feedback or accuracy breakdown is shown before the end. A lure is objectively new. Endorsing it as old (3 or 4) is a false alarm. Timeouts have no rating, old/new judgment or correctness and are excluded from rates. mean_confidence retains its historical name for the mean raw rating, not certainty strength. Each row covers a list, with recognition_0 through recognition_9 fields for decisions. Use these item fields for analysis. Top-level responded means at least one valid rating.
+
+The 24 foils are shuffled once using 55055 and allocated in disjoint sets of four. Each block seed shuffles the five studied probes, one lure and four foils. Schedules differ from legacy data. Short QA and simulation profiles use two lists, 120 ms words, 50 ms gaps and a 500 ms rating window.
